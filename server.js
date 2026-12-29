@@ -1,356 +1,134 @@
 
-const http = require('http');
-const fs = require('fs');
-const path = require('path');
-const crypto = require('crypto');
-const { WebSocketServer } = require('ws');
+// Сервер игры: мультиплеер, аккаунты, друзья и приватные комнаты.
+const http=require('http'),fs=require('fs'),crypto=require('crypto'),{WebSocketServer}=require('ws'),PORT=process.env.PORT||8080;
 
-const PORT = process.env.PORT || 8080;
-const HTML = path.join(__dirname, 'CS·Lite 3D.html');
-const DB = path.join(process.env.DATA_DIR || __dirname, 'data.json');
+const DB=(process.env.DATA_DIR||__dirname)+'/data.json';let db={acc:{}},dirty=0;
+try{db=JSON.parse(fs.readFileSync(DB))}catch(e){if(e.code!=='ENOENT'){console.error('data.json повреждён',e);process.exit(1)}}
+setInterval(()=>{if(!dirty)return;dirty=0;fs.writeFileSync(DB+'.tmp',JSON.stringify(db));fs.renameSync(DB+'.tmp',DB)},1500);
 
-let db = { acc: {} };
-let dirty = 0;
+const hash=(p,s)=>crypto.scryptSync(p,s,32).toString('hex'),rnd=()=>crypto.randomBytes(24).toString('hex');
+const get=id=>/^\d{8}$/.test(id)&&Object.hasOwn(db.acc,id)?db.acc[id]:null,byNick=n=>Object.keys(db.acc).find(i=>db.acc[i].nick.toLowerCase()===n.toLowerCase());
+const tries=new Map(),limited=k=>{const t=Date.now(),a=(tries.get(k)||[]).filter(x=>t-x<3e5);a.push(t);tries.set(k,a);return a.length>10};
+const seen={},friends=(a,b)=>a.add.includes(b.id)&&b.add.includes(a.id),pub=a=>({id:a.id,nick:a.nick,on:Date.now()-(seen[a.id]||0)<3e4});
 
-try {
-    db = JSON.parse(fs.readFileSync(DB, 'utf8'));
-    if (!db || typeof db !== 'object' || !db.acc) {
-        throw new Error('Неверная структура data.json');
-    }
-} catch (e) {
-    if (e.code !== 'ENOENT') {
-        console.error('Ошибка загрузки базы:', e);
-        if (e.code !== undefined) process.exit(1);
-    }
-    db = { acc: {} };
+function api(q,ip){
+ const op=q.op,nick=String(q.nick||'').trim(),pass=String(q.pass||'');
+ if(op==='reg'||op==='login'){
+  if(limited(ip)||limited('n:'+nick.toLowerCase()))return{err:'Слишком много попыток, подожди 5 минут'};
+  if(!/^[0-9A-Za-zА-Яа-яЁё_\- ]{2,12}$/.test(nick)||pass.length<6||pass.length>64)return{err:'Ник от 2 до 12 букв, пароль от 6 символов'};
+  let id=byNick(nick);
+  if(op==='reg'){if(id)return{err:'Ник занят'};do id=String(crypto.randomInt(1e7,1e8));while(get(id));const salt=rnd();db.acc[id]={id,nick,salt,hash:hash(pass,salt),tokens:[],add:[],msg:{},save:null}}
+  const a=id&&db.acc[id];if(!a||a.hash!==hash(pass,a.salt))return{err:'Неверный ник или пароль'};
+  const token=rnd();a.tokens=a.tokens.concat(token).slice(-5);dirty=1;return{id:a.id,nick:a.nick,token,save:a.save}
+ }
+ const me=get(String(q.id||''));if(!me||!me.tokens.includes(q.token))return{err:'auth'};seen[me.id]=Date.now();
+ if(op==='sync'){if(q.save&&typeof q.save==='object'){me.save=q.save;dirty=1}return{ok:1}}
+ if(op==='list'){const all=Object.values(db.acc);return{friends:all.filter(a=>friends(me,a)).map(pub),reqs:all.filter(a=>a.add.includes(me.id)&&!me.add.includes(a.id)).map(pub)}}
+ const to=get(String(q.to||''));if(!to)return{err:'Игрок с таким ID не найден'};
+ if(op==='find')return pub(to);
+ if(op==='add'){if(to===me)return{err:'Это твой ID'};if(!me.add.includes(to.id)){if(me.add.length>=100)return{err:'Список друзей полон'};me.add.push(to.id);dirty=1}return{ok:friends(me,to)?'Вы теперь друзья':'Заявка отправлена'}}
+ if(!friends(me,to))return{err:'Сначала станьте друзьями'};
+ if(op==='send'){const t=String(q.text||'').trim().slice(0,200);if(t){for(const[x,y]of[[me,to],[to,me]])x.msg[y.id]=(x.msg[y.id]||[]).concat({f:me.id,t}).slice(-50);dirty=1}}
+ return{msgs:me.msg[to.id]||[]}
 }
 
-setInterval(() => {
-    if (!dirty) return;
+const srv=http.createServer((q,r)=>{
+ if(q.method==='POST'&&q.url==='/api'){
+  const ip=String(q.headers['x-forwarded-for']||q.socket.remoteAddress).split(',').pop().trim();let b='';
+  q.on('data',d=>{b+=d;if(b.length>3e5)q.destroy()});
+  q.on('end',()=>{let o;try{o=api(JSON.parse(b),ip)}catch(e){o={err:'Плохой запрос'}}r.writeHead(200,{'Content-Type':'application/json'});r.end(JSON.stringify(o))});return
+ }
+ r.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});r.end(fs.readFileSync(__dirname+'/cs-lite-3d.html'))
+});
 
-    try {
-        fs.writeFileSync(DB + '.tmp', JSON.stringify(db));
-        fs.renameSync(DB + '.tmp', DB);
-        dirty = 0;
-    } catch (e) {
-        console.error('Ошибка сохранения базы:', e);
-    }
-}, 1500);
+const wss=new WebSocketServer({server:srv,maxPayload:8192});
+const all=Object.create(null),sockets=new Map(),rooms=new Map(),roomBySocket=new Map();
+const roomCode=()=>{let c;do c=crypto.randomBytes(3).toString('hex').toUpperCase();while(rooms.has(c));return c};
+const roomView=r=>({code:r.code,owner:r.owner,ownerName:r.ownerName,players:[...r.players.values()].map(x=>({id:x.id,nick:x.nick})),settings:r.settings});
+const roomSend=(r,o)=>{const m=JSON.stringify(o);for(const [sock] of r.players)if(sock.readyState===1)sock.send(m)};
 
-const hash = (p, s) =>
-    crypto.scryptSync(p, s, 32).toString('hex');
-
-const rnd = () => crypto.randomBytes(24).toString('hex');
-
-const get = id =>
-    /^\d{8}$/.test(id) && Object.hasOwn(db.acc, id)
-        ? db.acc[id]
-        : null;
-
-const byNick = n =>
-    Object.keys(db.acc).find(
-        i => db.acc[i].nick.toLowerCase() === n.toLowerCase()
-    );
-
-const tries = new Map();
-
-const limited = k => {
-    const t = Date.now();
-    const a = (tries.get(k) || []).filter(x => t - x < 3e5);
-    a.push(t);
-    tries.set(k, a);
-    return a.length > 10;
+const leaveRoom=ws=>{
+ const code=roomBySocket.get(ws),r=rooms.get(code);roomBySocket.delete(ws);if(!r)return;
+ r.players.delete(ws);if(!r.players.size){rooms.delete(code);return}
+ if(r.owner===sockets.get(ws)){const first=r.players.values().next().value;r.owner=first.id;r.ownerName=first.nick}
+ roomSend(r,{t:'room',room:roomView(r)})
 };
 
-const seen = {};
+const PRESENCE_KEYS=new Set(['mp','sv','hb','n','c','tm','x','z','y','r','p','a','h','w','sk','rk','ad','v','k','d','s','kf','ch','pb','df','st','dr','pk','rid','pc']);
+const send=o=>{let m;try{m=JSON.stringify(o)}catch{return}for(const c of wss.clients)if(c.readyState===1)c.send(m)};
 
-const friends = (a, b) =>
-    a.add.includes(b.id) && b.add.includes(a.id);
-
-const pub = a => ({
-    id: a.id,
-    nick: a.nick,
-    on: Date.now() - (seen[a.id] || 0) < 3e4
-});
-
-function api(q, ip) {
-    const op = q.op;
-    const nick = String(q.nick || '').trim();
-    const pass = String(q.pass || '');
-
-    if (op === 'reg' || op === 'login') {
-        if (
-            limited(ip) ||
-            limited('n:' + nick.toLowerCase())
-        ) {
-            return { err: 'Слишком много попыток, подожди 5 минут' };
-        }
-
-        if (
-            !/^[0-9A-Za-zА-Яа-яЁё_\- ]{2,12}$/.test(nick) ||
-            pass.length < 6 ||
-            pass.length > 64
-        ) {
-            return {
-                err: 'Ник от 2 до 12 букв, пароль от 6 символов'
-            };
-        }
-
-        let id = byNick(nick);
-
-        if (op === 'reg') {
-            if (id) return { err: 'Ник занят' };
-
-            do {
-                id = String(crypto.randomInt(1e7, 1e8));
-            } while (get(id));
-
-            const salt = rnd();
-
-            db.acc[id] = {
-                id,
-                nick,
-                salt,
-                hash: hash(pass, salt),
-                tokens: [],
-                add: [],
-                msg: {},
-                save: null
-            };
-        }
-
-        const a = id && db.acc[id];
-
-        if (!a || a.hash !== hash(pass, a.salt)) {
-            return { err: 'Неверный ник или пароль' };
-        }
-
-        const token = rnd();
-        a.tokens = a.tokens.concat(token).slice(-5);
-        dirty = 1;
-
-        return {
-            id: a.id,
-            nick: a.nick,
-            token,
-            save: a.save
-        };
-    }
-
-    const me = get(String(q.id || ''));
-
-    if (!me || !me.tokens.includes(q.token)) {
-        return { err: 'auth' };
-    }
-
-    seen[me.id] = Date.now();
-
-    if (op === 'sync') {
-        if (q.save && typeof q.save === 'object') {
-            me.save = q.save;
-            dirty = 1;
-        }
-
-        return { ok: 1 };
-    }
-
-    if (op === 'list') {
-        const all = Object.values(db.acc);
-
-        return {
-            friends: all.filter(a => friends(me, a)).map(pub),
-            reqs: all.filter(
-                a => a.add.includes(me.id) && !me.add.includes(a.id)
-            ).map(pub)
-        };
-    }
-
-    const to = get(String(q.to || ''));
-
-    if (!to) {
-        return { err: 'Игрок с таким ID не найден' };
-    }
-
-    if (op === 'find') return pub(to);
-
-    if (op === 'add') {
-        if (to === me) return { err: 'Это твой ID' };
-
-        if (!me.add.includes(to.id)) {
-            if (me.add.length >= 100) {
-                return { err: 'Список друзей полон' };
-            }
-
-            me.add.push(to.id);
-            dirty = 1;
-        }
-
-        return {
-            ok: friends(me, to)
-                ? 'Вы теперь друзья'
-                : 'Заявка отправлена'
-        };
-    }
-
-    if (!friends(me, to)) {
-        return { err: 'Сначала станьте друзьями' };
-    }
-
-    if (op === 'send') {
-        const t = String(q.text || '').trim().slice(0, 200);
-
-        if (t) {
-            for (const [x, y] of [[me, to], [to, me]]) {
-                x.msg[y.id] = (x.msg[y.id] || [])
-                    .concat({ f: me.id, t })
-                    .slice(-50);
-            }
-
-            dirty = 1;
-        }
-    }
-
-    return { msgs: me.msg[to.id] || [] };
-}
-
-const srv = http.createServer((q, r) => {
-    if (q.method === 'POST' && q.url === '/api') {
-        const ip = String(
-            q.headers['x-forwarded-for'] || q.socket.remoteAddress
-        ).split(',').pop().trim();
-
-        let b = '';
-
-        q.on('data', d => {
-            b += d;
-
-            if (b.length > 3e5) {
-                r.writeHead(413);
-                r.end('Request too large');
-                q.destroy();
-            }
-        });
-
-        q.on('end', () => {
-            if (r.destroyed) return;
-
-            let o;
-
-            try {
-                o = api(JSON.parse(b), ip);
-            } catch (e) {
-                console.error('API error:', e);
-                o = { err: 'Плохой запрос' };
-            }
-
-            r.writeHead(200, {
-                'Content-Type': 'application/json; charset=utf-8'
-            });
-
-            r.end(JSON.stringify(o));
-        });
-
-        return;
-    }
-
-    if (q.method !== 'GET' && q.method !== 'HEAD') {
-        r.writeHead(405);
-        r.end('Method not allowed');
-        return;
-    }
-
-    try {
-        const html = fs.readFileSync(HTML);
-
-        r.writeHead(200, {
-            'Content-Type': 'text/html; charset=utf-8'
-        });
-
-        if (q.method === 'HEAD') {
-            r.end();
-        } else {
-            r.end(html);
-        }
-    } catch (e) {
-        console.error('HTML error:', e);
-
-        r.writeHead(500, {
-            'Content-Type': 'text/plain; charset=utf-8'
-        });
-
-        r.end('Не удалось загрузить HTML игры');
-    }
-});
-
-const wss = new WebSocketServer({
-    server: srv,
-    maxPayload: 8192
-});
-
-const all = {};
-
-const send = o => {
-    const m = JSON.stringify(o);
-
-    wss.clients.forEach(c => {
-        if (c.readyState === 1) c.send(m);
-    });
+const cleanPresence=d=>{
+ const out=Object.create(null);
+ for(const k of Object.keys(d).slice(0,40)){
+  if(!PRESENCE_KEYS.has(k))continue;
+  let v=d[k];if(v===null){out[k]=null;continue}
+  try{const raw=JSON.stringify(v);if(raw===undefined||raw.length>5000)continue;v=JSON.parse(raw)}catch{continue}
+  if(k==='rid')v=String(v).replace(/[^A-Z0-9]/g,'').slice(0,6);
+  if(k==='pc'&&(!v||typeof v!=='object'||Array.isArray(v)))continue;
+  if(k==='n')v=String(v).replace(/[^0-9A-Za-zА-Яа-яЁё_ -]/g,'').slice(0,12);
+  if(k==='tm'&&v!=='CT'&&v!=='T')continue;
+  if(k==='sv')v=Math.max(1,Math.min(4,Number(v)|0));
+  if(['x','z','y','r','p'].includes(k)){v=Number(v);if(!Number.isFinite(v))continue;v=Math.max(-10000,Math.min(10000,v))}
+  if(['a','ad'].includes(k))v=v?1:0;
+  if(['h','k','d','rk','w','hb','df'].includes(k)){v=Number(v);if(!Number.isFinite(v))continue;v=Math.max(0,Math.min(1e9,v))}
+  out[k]=v;
+ }
+ return out;
 };
 
-wss.on('connection', ws => {
-    const id = Math.random().toString(36).slice(2, 10);
+wss.on('connection',ws=>{
+ const id=crypto.randomBytes(8).toString('hex');all[id]=Object.create(null);sockets.set(ws,id);ws.lastSeen=Date.now();
+ ws.send(JSON.stringify({t:'hi',id,all}));
 
-    all[id] = {};
+ ws.on('message',raw=>{
+  ws.lastSeen=Date.now();let j;try{j=JSON.parse(raw.toString())}catch{return}
+  if(!j||typeof j!=='object')return;
 
-    ws.send(JSON.stringify({
-        t: 'hi',
-        id,
-        all
-    }));
+  if(j.t==='room_create'){
+   leaveRoom(ws);
+   const code=roomCode(),nick=String(j.nick||'Игрок').replace(/[^0-9A-Za-zА-Яа-яЁё_ -]/g,'').slice(0,12)||'Игрок';
+   const settings={map:0,mode:'normal',bots:true,ct:{hp:100,jump:6,speed:1,damage:1},t:{hp:100,jump:6,speed:1,damage:1}};
+   const r={code,owner:id,ownerName:nick,players:new Map([[ws,{id,nick}]]),settings};
+   rooms.set(code,r);roomBySocket.set(ws,code);
+   ws.send(JSON.stringify({t:'room_created',room:roomView(r)}));return;
+  }
 
-    ws.on('message', d => {
-        let j;
+  if(j.t==='room_join'){
+   const code=String(j.code||'').trim().toUpperCase(),r=rooms.get(code);
+   if(!r){ws.send(JSON.stringify({t:'room_error',message:'Комната не найдена'}));return}
+   if(r.players.size>=8){ws.send(JSON.stringify({t:'room_error',message:'Комната заполнена'}));return}
+   leaveRoom(ws);
+   const nick=String(j.nick||'Игрок').replace(/[^0-9A-Za-zА-Яа-яЁё_ -]/g,'').slice(0,12)||'Игрок';
+   r.players.set(ws,{id,nick});roomBySocket.set(ws,code);
+   roomSend(r,{t:'room',room:roomView(r)});
+   ws.send(JSON.stringify({t:'room_joined',room:roomView(r)}));return;
+  }
 
-        try {
-            j = JSON.parse(d);
-        } catch (e) {
-            return;
-        }
+  if(j.t==='room_leave'){leaveRoom(ws);ws.send(JSON.stringify({t:'room_left'}));return}
 
-        if (!j || j.t !== 'p' || !j.d || typeof j.d !== 'object') {
-            return;
-        }
+  if(j.t==='room_config'){
+   const r=rooms.get(roomBySocket.get(ws));if(!r||r.owner!==id){ws.send(JSON.stringify({t:'room_error',message:'Только создатель комнаты может менять настройки'}));return}
+   const v=j.settings||{},num=(x,d,min,max)=>Math.max(min,Math.min(max,Number.isFinite(+x)?+x:d));
+   if(v.map!==undefined)r.settings.map=num(v.map,0,0,50)|0;
+   if(v.mode!==undefined)r.settings.mode=v.mode==='ffa'?'ffa':'normal';
+   if(v.bots!==undefined)r.settings.bots=!!v.bots;
+   for(const team of ['ct','t'])if(v[team]&&typeof v[team]==='object')r.settings[team]={hp:num(v[team].hp,100,1,500)|0,jump:num(v[team].jump,6,1,20),speed:num(v[team].speed,1,.25,3),damage:num(v[team].damage,1,.25,3)};
+   roomSend(r,{t:'room',room:roomView(r)});return;
+  }
 
-        for (const k in j.d) {
-            if (k === '__proto__') continue;
+  if(j.t==='room_get'){const r=rooms.get(roomBySocket.get(ws));ws.send(JSON.stringify({t:'room',room:r?roomView(r):null}));return}
+  if(j.t!=='p'||!j.d||typeof j.d!=='object'||Array.isArray(j.d))return;
+  const patch=cleanPresence(j.d);for(const k of Object.keys(patch)){if(patch[k]===null)delete all[id][k];else all[id][k]=patch[k]}
+  send({t:'s',p:{[id]:all[id]}});
+ });
 
-            if (j.d[k] === null) {
-                delete all[id][k];
-            } else {
-                all[id][k] = j.d[k];
-            }
-        }
-
-        send({
-            t: 's',
-            p: { [id]: all[id] }
-        });
-    });
-
-    ws.on('close', () => {
-        delete all[id];
-        send({ t: 'l', id });
-    });
-
-    ws.on('error', e => {
-        console.error('WebSocket error:', e.message);
-    });
+ ws.on('pong',()=>{ws.lastSeen=Date.now()});
+ ws.on('close',()=>{leaveRoom(ws);const pid=sockets.get(ws);sockets.delete(ws);if(pid&&all[pid]){delete all[pid];send({t:'l',id:pid})}});
+ ws.on('error',()=>{});
 });
 
-srv.on('error', e => {
-    console.error('Server error:', e);
-});
-
-srv.listen(PORT, () => {
-    console.log('CS Lite 3D запущена на порту ' + PORT);
-});
+const heartbeat=setInterval(()=>{
+ const now=Date.now();for(const ws of wss.clients){if(now-(ws.lastSeen||now)>45000){ws.terminate();continue}if(ws.readyState===1)try{ws.ping()}catch{ws.terminate()}}
+},15000);
+wss.on('close',()=>clearInterval(heartbeat));
+srv.listen(PORT,()=>console.log('Открой http://localhost:'+PORT));
