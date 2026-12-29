@@ -228,7 +228,7 @@ function draw(c){const item=drawBase(c);
  return item}
 const wn=s=>s.n||(s.w=='gloves'?'Перчатки':W[s.w].n),sn=s=>wn(s)+' | '+K[s.k][0];
 
-const PEN={pistol:1,smg:1,rifle:2,awp:3,knife:0},DF=[{n:'Лёгкий',a:.55,d:.2,r:1.7,s:28},{n:'Нормальный',a:1,d:.3,r:1,s:38},{n:'Сложный',a:1.3,d:.42,r:.6,s:48},{n:'Эксперт',a:1.7,d:.5,r:.42,s:60}],D=()=>window.NET?DF[3]:DF[S.df==null?1:S.df],RN=['Новичок','Серебро','Золото','Платина','Легенда','Элит','Божество','Администратор'];
+const PEN={pistol:1,smg:1,rifle:2,awp:3,knife:0},DF=[{n:'Лёгкий',a:.55,d:.2,r:1.7,s:28},{n:'Нормальный',a:1,d:.3,r:1,s:38},{n:'Сложный',a:1.3,d:.42,r:.6,s:48},{n:'Эксперт',a:1.7,d:.5,r:.42,s:60}],D=()=>window.NET?DF[NET.sv>2?3:1]:DF[S.df==null?1:S.df],RN=['Новичок','Серебро','Золото','Платина','Легенда','Элит','Божество','Администратор'];
 S.cs=S.cs||{};S.inv=S.inv||[];S.cs[3]=S.cs[3]||0;S.cs[4]=S.cs[4]||0;if(S.fc>0){S.cs[1]=(S.cs[1]|0)+S.fc;S.fc=0}
 let mst={f:{},kw:{}},rk0=0;
 const rIdx=()=>{if(S.adminRank)return 7;const t=S.st||{k:0,h:0,w:0};let r=Math.min(4,(S.mw||0)/2|0);if(r==4&&t.k>=10&&t.w>=2&&t.h>=5&&(S.sa||0)>=1){r=5;if(t.k>=25&&t.w>=10&&t.h>=20&&(S.sk||0)>=2)r=6}return r};
@@ -1376,9 +1376,9 @@ GM=async function(){const n=cn($('nk').value);if(n.length<2||clean(n)!=n)return 
   if(!RM&&(!window.claude||WS_URL))try{RM=await mkWS(WS_URL||(location.protocol=='https:'?'wss://':'ws://')+location.host)}catch(e){RM=null}}
  if(!RM)return toast('Не удалось подключиться к серверу');if(unP)unP();unP=RM.onPeers(()=>{});
  setTimeout(choose,900)};
-function choose(){const cnt=v=>{const o=SV;SV=v;const n=others().length;SV=o;return n},c=t=>others().filter(p=>p.presence.tm==t).length;show(`<h3>Сервер</h3>${[1,2].map(v=>`<button class="${v==SV?'on':''}" data-s="${v}">Сервер ${v} · ${cnt(v)}/6</button>`).join('')}<h3>За кого играешь?</h3><button data-t="CT">🛡 Спецназ ${c('CT')}/3</button><button data-t="T">💣 Террористы ${c('T')}/3</button><br><button data-t="x">Отмена</button>`)}
+function choose(){const cnt=v=>{const o=SV;SV=v;const n=others().length;SV=o;return n},c=t=>others().filter(p=>p.presence.tm==t).length;show(`<h3>Сервер</h3>${[1,2,3,4].map(v=>`${v==3?'<br>':''}<button class="${v==SV?'on':''}" data-s="${v}">${v>2?'🔥 Про '+(v-2):'🙂 Обычный '+v} · ${cnt(v)}/6</button>`).join('')}<h3>За кого играешь?</h3><button data-t="CT">🛡 Спецназ ${c('CT')}/3</button><button data-t="T">💣 Террористы ${c('T')}/3</button><br><button data-t="x">Отмена</button>`)}
 nz.onclick=e=>{const d=e.target.dataset;if(d.s){SV=+d.s;return choose()}if(d.t){if(d.t=='x')return hide();if(others().filter(p=>p.presence.tm==d.t).length>=3)return toast('В этой команде уже 3 игрока');join(d.t)}else if(N&&(d.m||d.d||d.b)){N.v=N.v||[mapI,dm?1:0,N.st&&N.st.nb?1:0];if(d.m)N.v[0]=+d.m;else if(d.d)N.v[1]=+d.d;else N.v[2]=+d.b;N.vs=''}};
-function join(t){hide();N=window.NET={team:t,n:S.nick,hb:{},q:Date.now()%1e8,hits:[],kf:[],seen:{},ent:{},rd:-1,st:null,send:0,res:''};
+function join(t){hide();N=window.NET={team:t,n:S.nick,sv:SV,hb:{},q:Date.now()%1e8,hits:[],kf:[],seen:{},ent:{},rd:-1,st:null,send:0,res:''};
  $('menu').style.display=$('m').style.display='none';mo=0;ph='live';tm=999;sr={CT:0,T:0};rn=1;own={pistol:1,knife:1};cur='pistol';rl=0;Object.keys(W).forEach(k=>ammo[k]=W[k].m);pl.k=pl.d=0;chb.style.display='';$('chl').innerHTML='';POOL.forEach(e=>e.lkT=null);setGun();msg('Ты в игре! Чат: 💬')}
 LM=function(){if(!N)return;pr_({dr:null,pk:null,mp:null,st:null,s:null,kf:null,ch:null,pb:null,df:null,v:null});if(unP){unP();unP=null}N=window.NET=null;hide();openChat(false);chb.style.display='none';$('cpop').innerHTML='';
  POOL.forEach(e=>{e.alive=0;e.g.visible=false;e.peer=e.bid=null;if(e.tag)e.tag.visible=false});E.length=1;ph='menu';mo=0;dm=!!S.dm;$('m').style.display='none';bm(S.map||0);mpl();chD=true;$('menu').style.display='flex'};
@@ -1412,7 +1412,7 @@ function tick(dt){if(!RM){LM();return toast('Связь с сервером по
  list.forEach(e=>{if(e.g&&e.lkT!==e.team){e.lkT=e.team;bl(e,e.team=='T')}});
  E.length=0;E.push(...list);POOL.forEach(e=>{if(!list.includes(e)){e.alive=0;e.g.visible=false;e.bid=null}});
  const B=BOMB.get();
- if(N.rd!=st.rd){N.rd=st.rd;spawn();N.pb=N.df=null;pl.x+=Math.random()*3-1.5;mv(pl,0,0,.6);Object.keys(W).forEach(k=>ammo[k]=W[k].m);rl=0;if(N.isH)E.forEach(e=>{if(e.g&&!e.peer){e.co=3000;e.wp='pistol';e.ar=0;botBuy(e)}});M('shop');clearTimeout(N.sh);N.sh=setTimeout(()=>{if(N&&mo&&tab_=='shop')X()},8000)}
+ if(N.rd!=st.rd){N.rd=st.rd;spawn();N.pb=N.df=null;pl.x+=Math.random()*3-1.5;mv(pl,0,0,.6);Object.keys(W).forEach(k=>ammo[k]=W[k].m);rl=0;if(N.isH)E.forEach(e=>{if(e.g&&!e.peer){e.co=SV>2?3000:600;e.wp='pistol';e.ar=0;botBuy(e)}});M('shop');clearTimeout(N.sh);N.sh=setTimeout(()=>{if(N&&mo&&tab_=='shop')X()},8000)}
  /* урон, убийства, чат от других */
  ps.forEach(p=>{const d=p.presence,k=p.peer,L=a=>Array.isArray(a)?a:[],max=Math.max(0,...L(d.s).map(q=>q[0]),...L(d.kf).map(q=>q[0]),+(d.ch||[])[0]||0,+(d.pb||[])[0]||0,+d.df||0),last=N.seen[k];N.seen[k]=Math.max(max,last||0);if(last===undefined)return;
   L(d.s).forEach(([q,tg,dmg,hs,nm,wp])=>{if(q<=last)return;const src=E.find(x=>x.peer==k),by={name:nick(nm||d.n),team:src&&src.team,x:src&&src.x,z:src&&src.z,k:0,h:0,wp:W[wp]?wp:undefined},a=cl(+dmg||0,0,400);
