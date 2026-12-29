@@ -1277,7 +1277,7 @@ function arm(u,k){const{hold,cloth}=u;while(hold.children.length)hold.remove(hol
 function dress(g,isT,col){const old=g.children.slice();const h=human(isT,col);old.forEach(o=>{if(o.isMesh)o.material.visible=false});g.add(h);return h}
 const bl0=bl;bl=function(e,t){bl0(e,t);if(e.lk)e.g.remove(e.lk);const gn=e.g.children[3];if(gn&&gn.isMesh)gn.material.visible=false;e.lk=dress(e.g,!!t,dm?'#'+new T.Color(tc[e.team]||'#888888').getHexString():null);e.g.children.slice(0,3).forEach(o=>o.material.visible=false);arm(e.lk.userData,e.wp||'pistol')};
 /* число союзников и врагов */
-const NAMES=['Foxtrot','Golf','Hotel','India','Juliet','Kilo','Lima'];
+const NAMES=['Foxtrot','Golf','Hotel','India','Juliet','Kilo','Lima','Mike','November','Oscar','Papa'];
 function mkBot(n){const e={name:n,me:false,x:0,z:0,hp:100,ar:0,k:0,d:0,alive:0,lt:0,cd:1,sd:1,st:1,co:1000,wp:'pistol',am:12,rl:0,mem:0,px:0,pz:0,fy:0,sa:0,sr:0,wt:0,wx:0,wz:0,tg:null,w:0},g=new T.Group();
  const bd=new T.Mesh(new T.BoxGeometry(.7,.9,.4),mat('#fff')),hd=new T.Mesh(new T.SphereGeometry(.27,12,10),mat('#fff')),lg=new T.Mesh(new T.BoxGeometry(.5,.8,.35),mat('#333')),gn=new T.Mesh(new T.BoxGeometry(.1,.1,.1),mat('#111'));
  bd.position.y=1.25;hd.position.y=1.9;lg.position.y=.4;g.add(bd,hd,lg,gn);g.traverse(o=>o.userData.e=e);hd.userData.head=1;g.rotation.order='YXZ';g.visible=false;sc3.add(g);Object.assign(e,{g,bd,hd,lg,ms:[bd,hd,lg]});return e}
@@ -1356,7 +1356,7 @@ const U=up;up=function(dt){U(dt);if(window.NET!==seenNet){seenNet=window.NET;my=
 #cpop{position:fixed;left:10px;top:44%;z-index:28;max-width:55vw;font-size:13px;text-shadow:0 1px 3px #000,0 0 3px #000;pointer-events:none}#tl small{color:#facc15;font-size:9px}</style>
 <div id="nz"></div><div id="chat"><div id="chl"></div><input id="chi" maxlength="80" placeholder="Сообщение…"><button id="chs">➤</button></div><div id="cpop"></div>
 <script>
-addEventListener('load',()=>{if(typeof rd==='undefined')return;const T=THREE;let N=null,SV=1;const BN=['Alpha','Bravo','Charlie','Delta','Echo','Foxtrot'];
+addEventListener('load',()=>{if(typeof rd==='undefined')return;const T=THREE;let N=null,SV=1;const SZ=v=>v%2?4:3;window.clean=t=>clean(t);const BN=['Alpha','Bravo','Charlie','Delta','Echo','Foxtrot','Golf','Hotel'];
 /* фильтр плохих слов */
 const BAD=/^(?:(?:на|по|за|вы|от|о|а|у|до|не|ни|про|при|раз|пере)?(?:ху[йеёяию]|пизд|бля)|(?:ёб|еб[ауиылн])|(?:за|вы|отъ|у|разъ|съ|долбо|подъ|на|по|про|при|пере)[её]б|мудак|мудил|гандон|пид[оа]?р|залуп|шлюх|сук[аи]|сучк|сучар|мраз|гнид|чмо$|педик|манда$|мандав|f+u+c+k|fuk|shit|bitch|cunt|dick|cock$|asshole|bastard|slut|whore|nigg|fag|retard|motherf|pussy|wank)/;
 const bad=w=>{let a=w.toLowerCase().replace(/[^a-zа-яё]/g,'');return BAD.test(a)||/[а-яё]/.test(a)&&BAD.test(a.replace(/[aeopcxy]/g,m=>({a:'а',e:'е',o:'о',p:'р',c:'с',x:'х',y:'у'}[m])))},clean=t=>String(t??'').slice(0,80).split(/(\s+)/).map(w=>bad(w)?'***':w).join('');
@@ -1376,8 +1376,8 @@ GM=async function(){const n=cn($('nk').value);if(n.length<2||clean(n)!=n)return 
   if(!RM&&(!window.claude||WS_URL))try{RM=await mkWS(WS_URL||(location.protocol=='https:'?'wss://':'ws://')+location.host)}catch(e){RM=null}}
  if(!RM)return toast('Не удалось подключиться к серверу');if(unP)unP();unP=RM.onPeers(()=>{});
  setTimeout(choose,900)};
-function choose(){const cnt=v=>{const o=SV;SV=v;const n=others().length;SV=o;return n},c=t=>others().filter(p=>p.presence.tm==t).length;show(`<h3>Сервер</h3>${[1,2,3,4].map(v=>`${v==3?'<br>':''}<button class="${v==SV?'on':''}" data-s="${v}">${v>2?'🔥 Про '+(v-2):'🙂 Обычный '+v} · ${cnt(v)}/6</button>`).join('')}<h3>За кого играешь?</h3><button data-t="CT">🛡 Спецназ ${c('CT')}/3</button><button data-t="T">💣 Террористы ${c('T')}/3</button><br><button data-t="x">Отмена</button>`)}
-nz.onclick=e=>{const d=e.target.dataset;if(d.s){SV=+d.s;return choose()}if(d.t){if(d.t=='x')return hide();if(others().filter(p=>p.presence.tm==d.t).length>=3)return toast('В этой команде уже 3 игрока');join(d.t)}else if(N&&(d.m||d.d||d.b)){N.v=N.v||[mapI,dm?1:0,N.st&&N.st.nb?1:0];if(d.m)N.v[0]=+d.m;else if(d.d)N.v[1]=+d.d;else N.v[2]=+d.b;N.vs=''}};
+function choose(){const cnt=v=>{const o=SV;SV=v;const n=others().length;SV=o;return n},c=t=>others().filter(p=>p.presence.tm==t).length;show(`<h3>Сервер</h3>${[1,2,3,4].map(v=>`${v==3?'<br>':''}<button class="${v==SV?'on':''}" data-s="${v}">${v>2?'🔥 Про':'🙂 Обычный'} ${SZ(v)}×${SZ(v)} · ${cnt(v)}/${2*SZ(v)}</button>`).join('')}<h3>За кого играешь?</h3><button data-t="CT">🛡 Спецназ ${c('CT')}/${SZ(SV)}</button><button data-t="T">💣 Террористы ${c('T')}/${SZ(SV)}</button><br><button data-t="x">Отмена</button>`)}
+nz.onclick=e=>{const d=e.target.dataset;if(d.s){SV=+d.s;return choose()}if(d.t){if(d.t=='x')return hide();if(others().filter(p=>p.presence.tm==d.t).length>=SZ(SV))return toast('В этой команде нет мест');join(d.t)}else if(N&&(d.m||d.d||d.b)){N.v=N.v||[mapI,dm?1:0,N.st&&N.st.nb?1:0];if(d.m)N.v[0]=+d.m;else if(d.d)N.v[1]=+d.d;else N.v[2]=+d.b;N.vs=''}};
 function join(t){hide();N=window.NET={team:t,n:S.nick,sv:SV,hb:{},q:Date.now()%1e8,hits:[],kf:[],seen:{},ent:{},rd:-1,st:null,send:0,res:''};
  $('menu').style.display=$('m').style.display='none';mo=0;ph='live';tm=999;sr={CT:0,T:0};rn=1;own={pistol:1,knife:1};cur='pistol';rl=0;Object.keys(W).forEach(k=>ammo[k]=W[k].m);pl.k=pl.d=0;chb.style.display='';$('chl').innerHTML='';POOL.forEach(e=>e.lkT=null);setGun();msg('Ты в игре! Чат: 💬')}
 LM=function(){if(!N)return;pr_({dr:null,pk:null,mp:null,st:null,s:null,kf:null,ch:null,pb:null,df:null,v:null});if(unP){unP();unP=null}N=window.NET=null;hide();openChat(false);chb.style.display='none';$('cpop').innerHTML='';
@@ -1400,14 +1400,14 @@ function tag(e){const key=e.nick+'|'+e.rk;if(e.tk!=key){e.tk=key;const c=documen
 function place(e,x,z,fy,al,f){const far=Math.hypot(x-e.x,z-e.z)>5;e.x=far?x:e.x+(x-e.x)*f;e.z=far?z:e.z+(z-e.z)*f;e.fy=fy;if(!al&&(e.alive||!e.fl))e.fl=.001;if(!e.alive&&al){e.fl=0;e.g.rotation.x=0}e.alive=al;e.g.position.x=e.x;e.g.position.z=e.z;e.g.rotation.y=fy;e.g.visible=true}
 function vote(ps){const st=N.st,all=[{v:N.v,ad:S.adminUnlocked}].concat(ps.map(p=>p.presence)).filter(q=>Array.isArray(q.v)),adm=all.find(q=>q.ad),top=i=>{if(adm)return adm.v[i];const c={};all.forEach(q=>c[q.v[i]]=(c[q.v[i]]||0)+1);const b=Object.keys(c).sort((a,b)=>c[b]-c[a])[0];return b===undefined?st[['map','dm','nb'][i]]|0:+b};
  const m=top(0),d=top(1);st.map=cl(m|0,0,MP.length-2);st.dm=d?1:0;st.nb=top(2)?1:0;st.sc={CT:0,T:0};st.ov=0;st.rd++;st.t=100;st.res='Новая катка: '+MP[st.map].n+' ('+st.rd+')'}
-function tick(dt){if(!RM){LM();return toast('Связь с сервером потеряна')}const me=mp_();if(!me)return;N.me=me;N.hbn=(N.hbn||0)+1;const tn_=performance.now(),ps=others().filter(p=>{const h=N.hb[p.peer]||(N.hb[p.peer]={v:p.presence.hb,t:tn_});if(h.v!==p.presence.hb){h.v=p.presence.hb;h.t=tn_}return tn_-h.t<3000}).sort((a,b)=>a.peer<b.peer?-1:1).slice(0,5),host=[me].concat(ps.map(p=>p.peer)).sort()[0];N.isH=host==me;N.join=N.join||performance.now();
+function tick(dt){if(!RM){LM();return toast('Связь с сервером потеряна')}const me=mp_();if(!me)return;N.me=me;N.hbn=(N.hbn||0)+1;const tn_=performance.now(),ps=others().filter(p=>{const h=N.hb[p.peer]||(N.hb[p.peer]={v:p.presence.hb,t:tn_});if(h.v!==p.presence.hb){h.v=p.presence.hb;h.t=tn_}return tn_-h.t<3000}).sort((a,b)=>a.peer<b.peer?-1:1).slice(0,2*SZ(SV)-1),host=[me].concat(ps.map(p=>p.peer)).sort()[0];N.isH=host==me;N.join=N.join||performance.now();
  if(!N.isH){const h=ps.find(p=>p.peer==host);if(h&&h.presence.st)N.st=JSON.parse(JSON.stringify(h.presence.st))}else if(!N.st){if(performance.now()-N.join<800)return;N.st={rd:1,sc:{CT:0,T:0},map:Math.min(S.map||0,MP.length-2),dm:0,t:100,et:0,ov:0,res:''}}
  const st=N.st;if(!st)return;if(mapI!=st.map||!!dm!=!!st.dm){dm=!!st.dm;bm(cl(st.map|0,0,MP.length-2));N.rd=-1}
  pl.team=dm?'P'+me:N.team;pl.name=N.n+' <small>'+rank(rIdx())+'</small>';tc[pl.team]=tc[pl.team]||'#4da6ff';const list=[pl],f=Math.min(1,dt*14),used=[];
  Object.keys(N.ent).forEach(k=>{if(!ps.some(p=>p.peer==k)){N.ent[k].peer=null;delete N.ent[k]}});
- ps.forEach(p=>{const d=p.presence;let e=N.ent[p.peer];if(!e){e=POOL.slice(6,12).find(q=>!Object.values(N.ent).includes(q));if(!e)return;N.ent[p.peer]=e;e.peer=p.peer;e.bid=null;say('Сервер',nick(d.n)+' зашёл в игру')}
+ ps.forEach(p=>{const d=p.presence;let e=N.ent[p.peer];if(!e){e=POOL.slice(8,16).find(q=>!Object.values(N.ent).includes(q));if(!e)return;N.ent[p.peer]=e;e.peer=p.peer;e.bid=null;say('Сервер',nick(d.n)+' зашёл в игру')}
   e.team=dm?'P'+p.peer:d.tm=='T'?'T':'CT';tc[e.team]=tc[e.team]||'#ef4444';e.nick=nick(d.n);e.rk=d.rk;e.wp=W[d.w]?d.w:'pistol';e.sk=d.sk;e.hp=cl(+d.h||0,0,100);e.ar=0;e.k=+d.k||0;e.d=+d.d||0;place(e,+d.x||0,+d.z||0,(+d.r||0)+Math.PI,d.a?1:0,f);list.push(e)});
- const ids=[];if(st.nb){}else if(dm){for(let i=ps.length+1;i<6;i++)ids.push(['D'+i,i,'D'+i])}else['CT','T'].forEach((t,j)=>{for(let i=ps.filter(p=>(p.presence.tm=='T'?'T':'CT')==t).length+(N.team==t?1:0);i<3;i++)ids.push([t+i,j*3+i,t])});
+ const ids=[];if(st.nb){}else if(dm){for(let i=ps.length+1;i<2*SZ(SV);i++)ids.push(['D'+i,i,'D'+i])}else['CT','T'].forEach((t,j)=>{for(let i=ps.filter(p=>(p.presence.tm=='T'?'T':'CT')==t).length+(N.team==t?1:0);i<SZ(SV);i++)ids.push([t+i,j*SZ(SV)+i,t])});
  ids.forEach(([id,i,t])=>{const e=POOL[i];if(e.bid!=id){e.bid=id;e.peer=null}e.team=t;tc[t]=tc[t]||'#f59e0b';e.nick=BN[i]+' 🤖';e.rk=i%5;e.sk=null;list.push(e);if(!N.isH){const q=(st.bots||[]).find(q=>q[0]==id);if(q){place(e,+q[1],+q[2],+q[3],q[5]?1:0,f);e.hp=+q[4];e.wp=W[q[6]]?q[6]:'pistol'}}});
  list.forEach(e=>{if(e.g&&e.lkT!==e.team){e.lkT=e.team;bl(e,e.team=='T')}});
  E.length=0;E.push(...list);POOL.forEach(e=>{if(!list.includes(e)){e.alive=0;e.g.visible=false;e.bid=null}});
@@ -1433,5 +1433,37 @@ function tick(dt){if(!RM){LM();return toast('Связь с сервером по
 const U=up;up=function(dt){if(N){tm=999;tick(dt)}U(dt);if(!N)return;$('lv').style.display='none';const st=N.st;if(!st)return;tm=999;
  E.forEach(e=>{if(!e.g||!e.nick)return;tag(e);const u=e.lk&&e.lk.userData;if(!u||!u.hold)return;const key=e.sk?e.sk.join():'';if(u.sk!=key){u.sk=key;u.k=null}else tint(u,e.sk)});
  $('tm').textContent=(BOMB.get().planted?'💣 '+Math.ceil(BOMB.get().t)+' с':fmt(st.t))+' · раунд '+st.rd};
+});
+</script>
+<style>#fz{position:fixed;inset:0;z-index:10001;display:none;align-items:center;justify-content:center;background:#000c;padding:10px}#fz>div{width:min(420px,96vw);max-height:100%;overflow:auto;touch-action:pan-y;background:#141b26;border:1px solid #fff3;border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:8px}
+#fz input{width:100%;padding:10px;border:0;border-radius:8px;user-select:text;-webkit-user-select:text}#fz button{padding:10px;border:0;border-radius:9px;background:#2a3648;color:#fff;font-weight:800}#fz .r{display:flex;gap:6px;align-items:center}#fz .r span{flex:1}#fz .ms{height:170px;overflow:auto;touch-action:pan-y;background:#0006;border-radius:8px;padding:8px;word-break:break-word;flex:none}</style>
+<div id="fz"><div></div></div>
+<script>
+addEventListener('load',()=>{if(typeof rd==='undefined')return;const box=$('fz').firstChild;let poll=null;
+const api=async o=>{try{return await(await fetch('/api',{method:'POST',body:JSON.stringify(o)})).json()}catch(e){return{err:'Сервер недоступен'}}},au=o=>api(Object.assign({id:S.acc.id,token:S.acc.token},o));
+const add=(t,x,p=box)=>{const d=document.createElement(t);if(x!=null)d.textContent=x;p.appendChild(d);return d},btn=(x,f,p)=>{const b=add('button',x,p);b.onclick=f;return b},inp=(ph_,type,p)=>{const i=add('input',null,p);i.placeholder=ph_;if(type)i.type=type;return i};
+const open=title=>{poll=null;box.textContent='';$('fz').style.display='flex';add('h3',title)},close_=()=>{poll=null;$('fz').style.display='none'};
+const fail=r=>{if(r.err=='auth'){delete S.acc;save();auth();toast('Войди в аккаунт заново')}else if(r.err)toast(r.err);return r.err};
+function auth(){open('👤 Аккаунт');const n=inp('Ник'),p=inp('Пароль (от 6 символов)','password');n.maxLength=12;n.value=S.nick&&S.nick!='Игрок'?S.nick:'';
+ const go=async op=>{if(window.clean&&clean(n.value)!=n.value)return toast('Такой ник нельзя');const r=await api({op,nick:n.value,pass:p.value});if(fail(r))return;const acc={id:r.id,nick:r.nick,token:r.token};
+  if(op=='reg'){S.acc=acc;S.nick=r.nick;$('nk').value=r.nick;save();sync();home();return toast('Аккаунт создан. Запомни ник и пароль!',1)}
+  /* вход всегда во второй слот, чтобы не затереть основной */
+  const data=Object.assign(freshAccount(),r.save||{},{acc,nick:r.nick});accountStore.second=data;if(activeAccount==='second')S=cloneAccount(data);localStorage.setItem('cs3d_accounts',JSON.stringify(accountStore));localStorage.setItem('cs3d_active_account','second');location.reload()};
+ btn('✅ Зарегистрироваться',()=>go('reg'));btn('🔑 Войти (откроется на 2-м аккаунте)',()=>go('login'));btn('Закрыть',close_)}
+async function home(){open('👥 Друзья');const me=add('div',null);me.className='r';add('span',S.acc.nick+' · твой ID: '+S.acc.id,me);btn('📋',()=>navigator.clipboard&&navigator.clipboard.writeText(S.acc.id).then(()=>toast('ID скопирован',1)),me);
+ const f=inp('ID игрока (8 цифр)'),res=add('div');f.inputMode='numeric';btn('🔎 Найти',async()=>{const r=await au({op:'find',to:f.value.trim()});if(fail(r))return;res.textContent='';const row=add('div',null,res);row.className='r';add('span',(window.clean?clean(r.nick):r.nick)+(r.id==S.acc.id?' (это ты)':''),row);if(r.id!=S.acc.id)btn('➕ В друзья',()=>invite(r.id),row)});
+ const list=add('div');btn('Выйти из аккаунта',()=>{delete S.acc;save();auth()});btn('Закрыть',close_);
+ let last='';const load=async()=>{const r=await au({op:'list'});if(fail(r))return;const key=JSON.stringify(r);if(key==last)return;last=key;list.textContent='';
+  const rows=(arr,label,f2,title)=>{if(!arr.length)return;add('b',title,list);arr.forEach(u=>{const row=add('div',null,list);row.className='r';add('span',(u.on?'🟢 ':'⚪ ')+(window.clean?clean(u.nick):u.nick),row);btn(label,()=>f2(u),row)})};
+  rows(r.reqs,'✅ Принять',u=>invite(u.id),'Заявки');rows(r.friends,'💬 Чат',chat,'Друзья');if(!r.friends.length)add('small','Друзей пока нет. Отправь другу свой ID.',list)};
+ async function invite(id){const r=await au({op:'add',to:id});if(!fail(r)){toast(r.ok,1);last='';load()}}
+ await load();poll=load}
+function chat(u){open('💬 '+(window.clean?clean(u.nick):u.nick));const ms=add('div');ms.className='ms';const t=inp('Сообщение…');t.maxLength=200;let n='';
+ const show=r=>{if(fail(r))return;const key=JSON.stringify(r.msgs);if(key==n)return;n=key;ms.textContent='';r.msgs.forEach(m=>add('div',(m.f==S.acc.id?'Я: ':u.nick+': ')+(window.clean?clean(m.t):m.t),ms));ms.scrollTop=1e9};
+ const send=async()=>{const v=t.value.trim();if(!v)return;t.value='';show(await au({op:'send',to:u.id,text:v}))};t.addEventListener('keydown',e=>{e.stopPropagation();if(e.key=='Enter')send()});btn('➤ Отправить',send);btn('← Назад',home);
+ poll=async()=>show(await au({op:'chat',to:u.id}));poll()}
+function sync(){if(!S.acc||location.protocol=='file:')return;const s=cloneAccount(S);delete s.acc;au({op:'sync',save:JSON.stringify(s).length<2e5?s:null}).then(r=>{if(r.err=='auth'){delete S.acc;save()}})}
+setInterval(()=>{if(poll)poll()},3000);setInterval(sync,15000);
+const b=document.createElement('button');b.className='sb';b.id='frb';b.textContent='👥 Друзья и аккаунт';b.onclick=()=>{if(window.claude||location.protocol=='file:')return toast('Друзья работают только на твоём сервере');S.acc?home():auth()};const row=document.createElement('div');row.className='row';row.appendChild(b);$('st').insertBefore(row,$('st').firstChild.nextSibling);
 });
 </script>
