@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+э<!DOCTYPE html>
 <html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>CS·Lite 3D</title>
@@ -1391,7 +1391,7 @@ function teamFields(k,v){return `<div class="r"><label>HP <input id="${k}hp" typ
 function readTeam(k){return {hp:+$(k+'hp').value,jump:+$(k+'jump').value,speed:+$(k+'speed').value,damage:+$(k+'damage').value}}
 function chooseTeamPrivate(){const r=roomSnapshot||privateRoom;show(`<h3>Выбери команду</h3><button data-pt="CT">🛡 Спецназ</button><button data-pt="T">💣 Террористы</button><button data-back="1">← Настройки комнаты</button>`)}
 window.addEventListener('cs-room',e=>{if(e.detail.room&&privateRoom&&e.detail.room.code===privateRoom.code){roomSnapshot=e.detail.room;privateRoom=e.detail.room;if($('nz').style.display==='flex')privateLobby()}});
-nz.onclick=e=>{const d=e.target.dataset;if(d.private){privateMenu();return}if(d.back){privateLobby();return}if(d.pt){join(d.pt);return}if(d.s){SV=+d.s;return choose()}if(d.t){if(d.t=='x')return hide();if(others().filter(p=>p.presence.tm==d.t).length>=SZ(SV))return toast('В этой команде нет мест');join(d.t)}else if(N&&(d.m||d.d||d.b)){N.v=N.v||[mapI,dm?1:0,N.st&&N.st.nb?1:0];if(d.m)N.v[0]=+d.m;else if(d.d)N.v[1]=+d.d;else N.v[2]=+d.b;N.vs=''}};
+nz.onclick=e=>{const d=e.target.dataset;if(d.private){privateMenu();return}if(d.back){if(privateRoom)privateLobby();else choose();return}if(d.pt){join(d.pt);return}if(d.s){SV=+d.s;return choose()}if(d.t){if(d.t=='x')return hide();if(others().filter(p=>p.presence.tm==d.t).length>=SZ(SV))return toast('В этой команде нет мест');join(d.t)}else if(N&&(d.m||d.d||d.b)){N.v=N.v||[mapI,dm?1:0,N.st&&N.st.nb?1:0];if(d.m)N.v[0]=+d.m;else if(d.d)N.v[1]=+d.d;else N.v[2]=+d.b;N.vs=''}};
 function join(t){hide();N=window.NET={team:t,n:S.nick,sv:SV,rid:privateRoom&&privateRoom.code,hb:{},q:Date.now()%1e8,hits:[],kf:[],seen:{},ent:{},rd:-1,st:null,send:0,res:''};
  $('menu').style.display=$('m').style.display='none';mo=0;ph='live';tm=999;sr={CT:0,T:0};rn=1;own={pistol:1,knife:1};cur='pistol';rl=0;Object.keys(W).forEach(k=>ammo[k]=W[k].m);pl.k=pl.d=0;chb.style.display='';$('chl').innerHTML='';POOL.forEach(e=>e.lkT=null);setGun();msg('Ты в игре! Чат: 💬')}
 LM=function(){if(!N)return;if(privateRoom&&RM)RM.command('room_leave').catch(()=>{});privateRoom=null;roomSnapshot=null;pr_({dr:null,pk:null,mp:null,st:null,s:null,kf:null,ch:null,pb:null,df:null,v:null});if(unP){unP();unP=null}N=window.NET=null;hide();openChat(false);chb.style.display='none';$('cpop').innerHTML='';
