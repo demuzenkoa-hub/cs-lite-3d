@@ -1,4 +1,4 @@
-э// Сервер игры: мультиплеер, аккаунты, друзья. Положи рядом cs-lite-3d.html: npm install ws && node server.js
+// Сервер игры: мультиплеер, аккаунты, друзья. Положи рядом cs-lite-3d.html: npm install ws && node server.js
 const http=require('http'),fs=require('fs'),crypto=require('crypto'),{WebSocketServer}=require('ws'),PORT=process.env.PORT||8080;
 const DB=(process.env.DATA_DIR||__dirname)+'/data.json';let db={acc:{}},dirty=0;
 try{db=JSON.parse(fs.readFileSync(DB))}catch(e){if(e.code!=='ENOENT'){console.error('data.json повреждён',e);process.exit(1)}}
@@ -24,10 +24,12 @@ function api(q,ip){const op=q.op,nick=String(q.nick||'').trim(),pass=String(q.pa
  if(!friends(me,to))return{err:'Сначала станьте друзьями'};
  if(op==='send'){const t=String(q.text||'').trim().slice(0,200);if(t){for(const[x,y]of[[me,to],[to,me]])x.msg[y.id]=(x.msg[y.id]||[]).concat({f:me.id,t}).slice(-50);dirty=1}}
  return{msgs:me.msg[to.id]||[]}}
+/* файл игры: cs-lite-3d.html, а если его нет, самый большой .html в папке или в подпапке */
+const page=()=>{const exact=__dirname+'/cs-lite-3d.html';if(fs.existsSync(exact))return exact;const found=[],look=(d,deep)=>{for(const e of fs.readdirSync(d,{withFileTypes:true})){const p=d+'/'+e.name;if(e.isDirectory()){if(deep&&e.name!=='node_modules'&&e.name[0]!=='.')look(p,0)}else if(/\.html?(\.txt)?$/i.test(e.name))found.push(p)}};look(__dirname,1);return found.sort((a,b)=>fs.statSync(b).size-fs.statSync(a).size)[0]};
 const srv=http.createServer((q,r)=>{
  if(q.method==='POST'&&q.url==='/api'){const ip=String(q.headers['x-forwarded-for']||q.socket.remoteAddress).split(',').pop().trim();let b='';q.on('data',d=>{b+=d;if(b.length>3e5)q.destroy()});
   q.on('end',()=>{let o;try{o=api(JSON.parse(b),ip)}catch(e){o={err:'Плохой запрос'}}r.writeHead(200,{'Content-Type':'application/json'});r.end(JSON.stringify(o))});return}
- r.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});r.end(fs.readFileSync(__dirname+'/cs-lite-3d.html'))});
+ r.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});const f=page();if(!f)return r.end('<meta charset=utf-8>Нет файла игры. Рядом с server.js лежат: '+fs.readdirSync(__dirname).join(', ').replace(/[<&]/g,''));r.end(fs.readFileSync(f))});
 const wss=new WebSocketServer({server:srv,maxPayload:8192}),all={};
 /* приватные комнаты (sv начинается с x:) видят только те, кто в них */
 const rm=id=>String((all[id]||{}).sv||''),priv=r=>r.startsWith('x:'),out=(c,o)=>c.readyState===1&&c.send(JSON.stringify(o));
