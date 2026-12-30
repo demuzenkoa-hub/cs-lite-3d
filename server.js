@@ -1,5 +1,5 @@
-// Сервер игры: мультиплеер, аккаунты, друзья.
-const http=require('http'),fs=require('fs'),crypto=require('crypto'),path=require('path'),{WebSocketServer}=require('ws'),PORT=process.env.PORT||8080;
+э// Сервер игры: мультиплеер, аккаунты, друзья. Положи рядом cs-lite-3d.html: npm install ws && node server.js
+const http=require('http'),fs=require('fs'),crypto=require('crypto'),{WebSocketServer}=require('ws'),PORT=process.env.PORT||8080;
 const DB=(process.env.DATA_DIR||__dirname)+'/data.json';let db={acc:{}},dirty=0;
 try{db=JSON.parse(fs.readFileSync(DB))}catch(e){if(e.code!=='ENOENT'){console.error('data.json повреждён',e);process.exit(1)}}
 setInterval(()=>{if(!dirty)return;dirty=0;fs.writeFileSync(DB+'.tmp',JSON.stringify(db));fs.renameSync(DB+'.tmp',DB)},1500);
@@ -24,12 +24,10 @@ function api(q,ip){const op=q.op,nick=String(q.nick||'').trim(),pass=String(q.pa
  if(!friends(me,to))return{err:'Сначала станьте друзьями'};
  if(op==='send'){const t=String(q.text||'').trim().slice(0,200);if(t){for(const[x,y]of[[me,to],[to,me]])x.msg[y.id]=(x.msg[y.id]||[]).concat({f:me.id,t}).slice(-50);dirty=1}}
  return{msgs:me.msg[to.id]||[]}}
-const HTML=path.join(__dirname,'cs-lite-3d.html');
 const srv=http.createServer((q,r)=>{
  if(q.method==='POST'&&q.url==='/api'){const ip=String(q.headers['x-forwarded-for']||q.socket.remoteAddress).split(',').pop().trim();let b='';q.on('data',d=>{b+=d;if(b.length>3e5)q.destroy()});
   q.on('end',()=>{let o;try{o=api(JSON.parse(b),ip)}catch(e){o={err:'Плохой запрос'}}r.writeHead(200,{'Content-Type':'application/json'});r.end(JSON.stringify(o))});return}
- if(!fs.existsSync(HTML)){r.writeHead(500,{'Content-Type':'text/plain; charset=utf-8'});return r.end('Нет файла: '+HTML)}
- r.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});r.end(fs.readFileSync(HTML))});
+ r.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});r.end(fs.readFileSync(__dirname+'/cs-lite-3d.html'))});
 const wss=new WebSocketServer({server:srv,maxPayload:8192}),all={};
 /* приватные комнаты (sv начинается с x:) видят только те, кто в них */
 const rm=id=>String((all[id]||{}).sv||''),priv=r=>r.startsWith('x:'),out=(c,o)=>c.readyState===1&&c.send(JSON.stringify(o));
